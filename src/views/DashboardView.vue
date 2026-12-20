@@ -245,33 +245,32 @@ function badgeContent(attendee: Attendee): BadgeRenderData {
 
 /** Ouvre la fenêtre d'impression classique ; false si le navigateur l'a bloquée. */
 function printBadge(attendee: Attendee): boolean {
+  // Même modèle que le rendu canvas QL-800 (badgeCanvas.ts) : cadre arrondi,
+  // bandeau tramé avec titre gras italique, nom centré, groupe en petit.
   const data = badgeContent(attendee)
   const bw = data.colorMode === 'bw'
   const widthMm = data.labelWidthMm ?? 62
   const lengthMm = data.labelLengthMm ?? 60
 
-  const lines: string[] = []
-  if (data.logoUrl) {
-    lines.push(`<img class="logo" src="${data.logoUrl}" alt="">`)
-  }
+  const header: string[] = []
+  if (data.logoUrl) header.push(`<img class="logo" src="${data.logoUrl}" alt="">`)
   if (data.eventTitle) {
-    lines.push(`<p class="event">${escapeHtml(data.eventTitle)}</p>`)
+    const titleLines = data.eventTitle
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .slice(0, 2)
+      .map(escapeHtml)
+    header.push(`<p class="title">${titleLines.join('<br>')}</p>`)
   }
-  lines.push(`<p class="name">${escapeHtml(data.name)}</p>`)
-  if (data.groupLabel) {
-    lines.push(`<p class="group">${escapeHtml(data.groupLabel)}</p>`)
-  }
-  if (data.ticket) {
-    lines.push(`<p class="ticket">${escapeHtml(data.ticket)}</p>`)
-  }
-  if (data.email) {
-    lines.push(`<p class="email">${escapeHtml(data.email)}</p>`)
-  }
-  for (const field of data.fields) {
-    lines.push(
-      `<p class="custom"><strong>${escapeHtml(field.label)}</strong> : ${escapeHtml(field.value)}</p>`,
-    )
-  }
+  const body: string[] = [`<p class="name">${escapeHtml(data.name)}</p>`]
+  if (data.groupLabel) body.push(`<p class="group">${escapeHtml(data.groupLabel)}</p>`)
+  const extras = [
+    data.ticket,
+    data.email,
+    ...data.fields.map((field) => `${field.label}: ${field.value}`),
+  ].filter((text): text is string => !!text)
+  for (const text of extras) body.push(`<p class="extra">${escapeHtml(text)}</p>`)
 
   const win = window.open('', '_blank', 'width=420,height=600')
   if (!win) return false
@@ -283,32 +282,36 @@ function printBadge(attendee: Attendee): boolean {
 <link rel="icon" type="image/png" href="${iconUrl()}">
 <link rel="apple-touch-icon" href="${iconUrl()}">
 <style>
-  body { font-family: system-ui, sans-serif; margin: 0; padding: 24px; }
-  .badge { border: 2px solid #333; border-radius: 16px; padding: 4mm; width: ${widthMm}mm; min-height: ${lengthMm}mm; box-sizing: border-box; text-align: center; }
-  .logo { width: 48px; height: 48px; object-fit: contain; margin-bottom: 12px; }
-  .event { font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: #666; margin-bottom: 16px; }
-  .name { font-size: 28px; font-weight: 700; margin: 0 0 8px; }
-  .group { display: inline-block; font-size: 14px; font-weight: 700; color: #fff; background: #4f46e5; border-radius: 999px; padding: 2px 12px; margin: 0 0 8px; }
-  .ticket { font-size: 16px; color: #4f46e5; font-weight: 600; margin: 0 0 4px; }
-  .email { font-size: 13px; color: #666; margin: 0 0 10px; }
-  .custom { font-size: 13px; margin: 0 0 4px; }
-  ${bw ? `
-  .badge { border-color: #000; }
-  .logo { filter: grayscale(1); }
-  .event, .email { color: #000; }
-  .ticket { color: #000; }
-  .group { background: #000; color: #fff; }
-  ` : ''}
-  @page { size: ${widthMm}mm ${lengthMm}mm; margin: 0; }
-  @media print {
-    body { padding: 0; }
-    .badge { border: none; border-radius: 0; height: ${lengthMm}mm; overflow: hidden; }
+  * { box-sizing: border-box; }
+  body { font-family: Arial, "Helvetica Neue", Helvetica, sans-serif; color: #000; margin: 0; padding: 24px; }
+  .badge {
+    display: flex; flex-direction: column; overflow: hidden;
+    width: ${widthMm}mm; height: ${lengthMm}mm; padding: 0;
+    border: 0.6mm solid #000; border-radius: 3mm; background: #fff;
   }
+  .header {
+    display: flex; align-items: center; justify-content: center; gap: 2mm;
+    min-height: 30%; padding: 2mm 3mm;
+    background-image: radial-gradient(#000 0.12mm, transparent 0.17mm);
+    background-size: 0.75mm 0.75mm;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .logo { height: 10mm; width: auto; ${bw ? 'filter: grayscale(1);' : ''} }
+  .title { margin: 0; font-size: 4.6mm; line-height: 1.1; font-weight: 700; font-style: italic; text-align: center; }
+  .body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2mm 3mm; text-align: center; }
+  .name { margin: 0; font-size: 5.6mm; font-weight: 400; }
+  .group { margin: 2.2mm 0 0; font-size: 2.6mm; }
+  .extra { margin: 0.8mm 0 0; font-size: 2.2mm; }
+  @page { size: ${widthMm}mm ${lengthMm}mm; margin: 0; }
+  @media print { body { padding: 0; } }
 </style>
 </head>
 <body>
   <div class="badge">
-    ${lines.join('\n    ')}
+    ${header.length ? `<div class="header">${header.join('')}</div>` : ''}
+    <div class="body">
+      ${body.join('\n      ')}
+    </div>
   </div>
 </body>
 </html>`)

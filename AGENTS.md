@@ -73,6 +73,13 @@ Event Tickets Plus).
   `excludedEmails`).
 - Notifications : store Pinia `src/stores/notifications.ts` + composant
   `ToastList.vue` monté dans `App.vue` (auto-dismiss 4 s, aria-live).
+- Design du badge (modèle « Wach Auf Gelsenkirchen 2026 ») : cadre arrondi,
+  bandeau tramé (points) avec titre gras italique sur 1–2 lignes
+  (`customTitle`, « \n » = 2e ligne, sinon coupure auto), nom centré en
+  grand, « Gruppe: N » en petit, puis options (billet, email, champs) ;
+  noir et blanc, Arial. Même rendu dans `badgeCanvas.ts` (QL-800) et la
+  fenêtre d'impression classique (`printBadge`). Défauts : titre + nom +
+  groupe (logo, email, billet désactivés).
 - Impression du badge possible uniquement si le participant est
   checké ET a un groupe. Config badge (et autres paramètres applicatifs)
   persistée **côté serveur** (`GET/PUT /api/settings?key=<clé>`, table

@@ -1,18 +1,34 @@
 import { describe, it, expect, vi } from 'vitest'
 import {
   FEED_MARGIN_DOTS,
-  LABEL_WIDTH_PX,
   labelImageSize,
   renderBadgePng,
+  splitTitle,
   type BadgeRenderData,
 } from '@/services/badgeCanvas'
 
+interface TextCall {
+  text: string
+  font: string
+  x: number
+  y: number
+}
+
 /** Canvas 2D factice : largeur de texte proportionnelle à la taille de police. */
 function createMockCanvas() {
-  const calls = { fillText: [] as string[], fonts: [] as string[], drawImage: 0, filters: [] as string[] }
+  const calls = {
+    texts: [] as TextCall[],
+    fillRects: [] as number[][],
+    drawImage: 0,
+    filters: [] as string[],
+    clips: 0,
+    strokes: 0,
+  }
   let font = '16px sans-serif'
   const ctx = {
     fillStyle: '',
+    strokeStyle: '',
+    lineWidth: 1,
     textAlign: '',
     textBaseline: '',
     filter: 'none',
@@ -22,10 +38,11 @@ function createMockCanvas() {
     set font(value: string) {
       font = value
     },
-    fillRect: vi.fn<() => void>(),
-    fillText: vi.fn<(text: string) => void>((text: string) => {
-      calls.fillText.push(String(text))
-      calls.fonts.push(font)
+    fillRect: vi.fn<(...args: number[]) => void>((...args: number[]) => {
+      calls.fillRects.push(args)
+    }),
+    fillText: vi.fn<(text: string, x: number, y: number) => void>((text, x, y) => {
+      calls.texts.push({ text: String(text), font, x, y })
     }),
     drawImage: vi.fn<(...args: unknown[]) => void>(() => {
       calls.drawImage++
@@ -37,8 +54,14 @@ function createMockCanvas() {
     }),
     beginPath: vi.fn<() => void>(),
     roundRect: vi.fn<() => void>(),
-    rect: vi.fn<() => void>(),
-    fill: vi.fn<() => void>(),
+    save: vi.fn<() => void>(),
+    restore: vi.fn<() => void>(),
+    clip: vi.fn<() => void>(() => {
+      calls.clips++
+    }),
+    stroke: vi.fn<() => void>(() => {
+      calls.strokes++
+    }),
   }
   const canvas = {
     width: 0,
@@ -50,124 +73,179 @@ function createMockCanvas() {
 }
 
 function mountDeps() {
-  const scratch = createMockCanvas()
-  const final = createMockCanvas()
+  const mock = createMockCanvas()
   return {
-    createCanvas: vi
-      .fn<() => HTMLCanvasElement>()
-      .mockReturnValueOnce(scratch.canvas)
-      .mockReturnValueOnce(final.canvas),
+    createCanvas: vi.fn<() => HTMLCanvasElement>(() => mock.canvas),
     loadImage: vi.fn<(src: string) => Promise<HTMLImageElement | null>>(
       async (_src: string) => ({ width: 48, height: 48 }) as HTMLImageElement,
     ),
-    scratch,
-    final,
+    mock,
   }
 }
 
-const FULL_BADGE: BadgeRenderData = {
-  logoUrl: 'http://localhost/favicon.png',
-  eventTitle: 'Gebetskonferenz 2026',
-  name: 'Alice Dupont',
-  groupLabel: 'Groupe 2',
-  ticket: 'T-1234',
-  email: 'alice@example.com',
-  fields: [{ label: 'Enfants', value: '2' }],
-  colorMode: 'color',
+/** Badge du modèle « Wach Auf Gelsenkirchen 2026 ». */
+const MODEL_BADGE: BadgeRenderData = {
+  logoUrl: null,
+  eventTitle: 'Wach Auf\nGelsenkirchen 2026',
+  name: 'Max Mustermann',
+  groupLabel: 'Gruppe: 1',
+  ticket: null,
+  email: null,
+  fields: [],
+  colorMode: 'bw',
 }
 
-describe('services/badgeCanvas — renderBadgePng', () => {
-  it('dessine tous les éléments du badge à la largeur QL-800 (62 mm)', async () => {
+const texts = (deps: ReturnType<typeof mountDeps>) => deps.mock.calls.texts.map((c) => c.text)
+const sizeOf = (call: TextCall | undefined) => Number(call?.font.match(/(\d+)px/)?.[1])
+
+describe('services/badgeCanvas — modèle Wach Auf', () => {
+  it('dessine le titre sur deux lignes, le nom puis le groupe, dans cet ordre vertical', async () => {
     const deps = mountDeps()
-    const png = await renderBadgePng(FULL_BADGE, deps)
+    const png = await renderBadgePng(MODEL_BADGE, deps)
 
     expect(png).toMatch(/^data:image\/png;base64,/)
-    expect(deps.scratch.canvas.width).toBe(LABEL_WIDTH_PX)
-    expect(deps.final.canvas.width).toBe(LABEL_WIDTH_PX)
-    expect(deps.final.canvas.height).toBeGreaterThan(0)
-    expect(deps.final.canvas.height).toBeLessThan(1600)
-
-    const texts = deps.scratch.calls.fillText
-    expect(texts).toContain('GEBETSKONFERENZ 2026')
-    expect(texts).toContain('Alice Dupont')
-    expect(texts).toContain('Groupe 2')
-    expect(texts).toContain('T-1234')
-    expect(texts).toContain('alice@example.com')
-    expect(texts).toContain('Enfants : 2')
-    expect(deps.scratch.calls.drawImage).toBe(1) // logo
+    expect(texts(deps)).toEqual(['Wach Auf', 'Gelsenkirchen 2026', 'Max Mustermann', 'Gruppe: 1'])
+    const [line1, line2, name, group] = deps.mock.calls.texts
+    expect(line1!.y).toBeLessThan(line2!.y)
+    expect(line2!.y).toBeLessThan(name!.y)
+    expect(name!.y).toBeLessThan(group!.y)
   })
 
-  it('réduit la taille du nom trop long pour tenir sur l’étiquette', async () => {
+  it('titre en gras italique, nom en grand, groupe en petit', async () => {
+    const deps = mountDeps()
+    await renderBadgePng(MODEL_BADGE, deps)
+
+    const [title, , name, group] = deps.mock.calls.texts
+    expect(title!.font).toMatch(/^italic 700 /)
+    expect(name!.font).toMatch(/^400 /)
+    expect(sizeOf(name)).toBeGreaterThan(sizeOf(group) * 1.5)
+  })
+
+  it('cadre arrondi tracé et bandeau tramé limité au cadre', async () => {
+    const deps = mountDeps()
+    await renderBadgePng(MODEL_BADGE, deps)
+
+    expect(deps.mock.ctx.roundRect).toHaveBeenCalled()
+    expect(deps.mock.calls.strokes).toBe(1) // cadre
+    expect(deps.mock.calls.clips).toBe(1) // trame découpée au cadre arrondi
+    // fond blanc + des centaines de points de trame
+    expect(deps.mock.calls.fillRects.length).toBeGreaterThan(500)
+    const dots = deps.mock.calls.fillRects.slice(1)
+    const maxDotY = Math.max(...dots.map(([, y]) => y!))
+    const name = deps.mock.calls.texts[2]!
+    expect(maxDotY).toBeLessThan(name.y) // trame uniquement dans le bandeau
+  })
+
+  it('sans titre ni logo : pas de bandeau tramé', async () => {
+    const deps = mountDeps()
+    await renderBadgePng({ ...MODEL_BADGE, eventTitle: null }, deps)
+
+    expect(deps.mock.calls.clips).toBe(0)
+    expect(texts(deps)).toEqual(['Max Mustermann', 'Gruppe: 1'])
+  })
+
+  it('ajoute billet, email et champs sous le groupe quand ils sont activés', async () => {
+    const deps = mountDeps()
+    await renderBadgePng(
+      {
+        ...MODEL_BADGE,
+        ticket: 'alle anderen',
+        email: 'max@example.com',
+        fields: [{ label: 'Kinder', value: '2' }],
+      },
+      deps,
+    )
+    expect(texts(deps).slice(4)).toEqual(['alle anderen', 'max@example.com', 'Kinder: 2'])
+  })
+
+  it('réduit la taille du nom trop long pour tenir dans le cadre', async () => {
     const deps = mountDeps()
     const longName = `${'Jean-Baptiste-Maximilien-'.repeat(2)}Dupont`
-    await renderBadgePng({ ...FULL_BADGE, name: longName, logoUrl: null }, deps)
+    await renderBadgePng({ ...MODEL_BADGE, name: longName }, deps)
 
-    const index = deps.scratch.calls.fillText.indexOf(longName)
-    expect(index).toBeGreaterThanOrEqual(0)
-    const usedSize = Number(deps.scratch.calls.fonts[index]?.match(/(\d+)px/)?.[1])
-    expect(usedSize).toBeLessThan(48) // taille réduite au lieu de déborder
+    const call = deps.mock.calls.texts.find((c) => c.text === longName)
+    expect(sizeOf(call)).toBeLessThan(64)
   })
 
-  it('imprime un badge sans logo si l’image est indisponible', async () => {
+  it('logo dans le bandeau, en niveaux de gris en mode noir et blanc', async () => {
+    const deps = mountDeps()
+    await renderBadgePng({ ...MODEL_BADGE, logoUrl: 'http://localhost/favicon.png' }, deps)
+
+    expect(deps.mock.calls.drawImage).toBe(1)
+    expect(deps.mock.calls.filters).toContain('grayscale(1)')
+  })
+
+  it('imprime sans logo si l’image est indisponible', async () => {
     const deps = mountDeps()
     deps.loadImage.mockResolvedValue(null)
-    const png = await renderBadgePng(FULL_BADGE, deps)
+    await renderBadgePng({ ...MODEL_BADGE, logoUrl: 'http://localhost/favicon.png' }, deps)
 
-    expect(png).toMatch(/^data:image\/png;base64,/)
-    expect(deps.scratch.calls.drawImage).toBe(0)
-    expect(deps.scratch.calls.fillText).toContain('Alice Dupont')
+    expect(deps.mock.calls.drawImage).toBe(0)
+    expect(texts(deps)).toContain('Max Mustermann')
+  })
+})
+
+describe('services/badgeCanvas — splitTitle', () => {
+  const ctx = createMockCanvas().ctx as unknown as CanvasRenderingContext2D
+
+  it('respecte le retour à la ligne explicite (2 lignes max)', () => {
+    expect(splitTitle(ctx, 'Wach Auf\nGelsenkirchen 2026', 600, 40)).toEqual([
+      'Wach Auf',
+      'Gelsenkirchen 2026',
+    ])
+    expect(splitTitle(ctx, 'A\nB\nC', 600, 40)).toEqual(['A', 'B C'])
   })
 
-  it('passe le logo en niveaux de gris en mode noir et blanc', async () => {
-    const deps = mountDeps()
-    await renderBadgePng({ ...FULL_BADGE, colorMode: 'bw' }, deps)
-
-    expect(deps.scratch.calls.filters).toContain('grayscale(1)')
+  it('garde un titre court sur une ligne', () => {
+    expect(splitTitle(ctx, 'Wach Auf', 600, 40)).toEqual(['Wach Auf'])
   })
 
-  it('produit une étiquette de 62 × 60 mm aux dimensions exactes (696 × 639 px)', async () => {
+  it('coupe un titre long en deux lignes équilibrées', () => {
+    const lines = splitTitle(
+      ctx,
+      'Gebetskonferenz 2026 in Gelsenkirchen – Jetzt Tickets sichern!',
+      600,
+      40,
+    )
+    expect(lines).toHaveLength(2)
+    expect(lines.join(' ')).toBe('Gebetskonferenz 2026 in Gelsenkirchen – Jetzt Tickets sichern!')
+    // la plus longue ligne fait au plus ~60 % du titre
+    expect(Math.max(lines[0]!.length, lines[1]!.length)).toBeLessThan(0.6 * 62)
+  })
+})
+
+describe('services/badgeCanvas — format de l’étiquette', () => {
+  it('62 × 60 mm par défaut : image de 696 × 639 px', async () => {
     const deps = mountDeps()
-    await renderBadgePng({ ...FULL_BADGE, labelWidthMm: 62, labelLengthMm: 60 }, deps)
+    await renderBadgePng(MODEL_BADGE, deps)
 
     // 60 mm = 709 points, moins l'avance de 35 points ajoutée par la QL-800
     // en début et en fin d'étiquette → étiquette coupée de 60 mm
     expect(labelImageSize(62, 60)).toEqual({ width: 696, height: 709 - 2 * FEED_MARGIN_DOTS })
-    expect(deps.final.canvas.width).toBe(696)
-    expect(deps.final.canvas.height).toBe(639)
+    expect(deps.mock.canvas.width).toBe(696)
+    expect(deps.mock.canvas.height).toBe(639)
   })
 
-  it('centre le contenu dans l’étiquette de 60 mm sans l’agrandir', async () => {
+  it('étiquette plus courte (40 mm) : tout le contenu reste dans le cadre', async () => {
     const deps = mountDeps()
-    await renderBadgePng({ ...FULL_BADGE, labelWidthMm: 62, labelLengthMm: 60 }, deps)
+    await renderBadgePng({ ...MODEL_BADGE, labelLengthMm: 40 }, deps)
 
-    const args = deps.final.ctx.drawImage.mock.calls[0] as number[]
-    const [, , , srcW, srcH, dx, dy, dw, dh] = args
-    expect(srcW).toBe(LABEL_WIDTH_PX)
-    expect(dw).toBeLessThanOrEqual(696)
-    expect(dh).toBeLessThanOrEqual(639)
-    expect(dw! / dh!).toBeCloseTo(srcW! / srcH!) // proportions conservées
-    expect(dx).toBeCloseTo((696 - dw!) / 2)
-    expect(dy).toBeCloseTo((639 - dh!) / 2)
+    const height = labelImageSize(62, 40).height
+    expect(deps.mock.canvas.height).toBe(height)
+    for (const call of deps.mock.calls.texts) {
+      expect(call.y).toBeGreaterThan(0)
+      expect(call.y).toBeLessThan(height)
+    }
   })
 
-  it('réduit le contenu pour une étiquette plus courte (30 mm)', async () => {
+  it('rouleau plus étroit (29 mm) : largeur imprimable de 306 px', async () => {
     const deps = mountDeps()
-    await renderBadgePng({ ...FULL_BADGE, labelWidthMm: 62, labelLengthMm: 30 }, deps)
+    await renderBadgePng({ ...MODEL_BADGE, labelWidthMm: 29, labelLengthMm: 90 }, deps)
 
-    const height = labelImageSize(62, 30).height
-    expect(deps.final.canvas.height).toBe(height)
-    const [, , , , , , , dw, dh] = deps.final.ctx.drawImage.mock.calls[0] as number[]
-    expect(dh).toBeCloseTo(height)
-    expect(dw).toBeLessThan(696)
-  })
-
-  it('utilise la largeur imprimable d’un rouleau plus étroit (29 mm = 306 px)', async () => {
-    const deps = mountDeps()
-    await renderBadgePng({ ...FULL_BADGE, labelWidthMm: 29, labelLengthMm: 90 }, deps)
-
-    expect(deps.final.canvas.width).toBe(306)
-    expect(deps.final.canvas.height).toBe(labelImageSize(29, 90).height)
-    const [, , , , , , , dw] = deps.final.ctx.drawImage.mock.calls[0] as number[]
-    expect(dw).toBeLessThanOrEqual(306)
+    expect(deps.mock.canvas.width).toBe(306)
+    expect(deps.mock.canvas.height).toBe(labelImageSize(29, 90).height)
+    for (const call of deps.mock.calls.texts) {
+      expect(call.x).toBe(153) // centré
+    }
   })
 })

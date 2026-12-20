@@ -4,7 +4,10 @@
  * utilisateurs connectés ; localStorage sert de cache hors-ligne.
  */
 export interface BadgeConfig {
-  /** Titre personnalisé affiché sur le badge ; vide = titre de l'événement. */
+  /**
+   * Titre du bandeau tramé ; vide = titre de l'événement. Un « \n » force
+   * la seconde ligne (2 lignes max).
+   */
   customTitle: string
   showEventTitle: boolean
   showEmail: boolean
@@ -53,10 +56,11 @@ export function mmToDots(mm: number): number {
 export const DEFAULT_BADGE_CONFIG: BadgeConfig = {
   customTitle: '',
   showEventTitle: true,
-  showEmail: true,
-  showTicket: true,
+  // Modèle « Wach Auf » : titre, nom et groupe uniquement par défaut
+  showEmail: false,
+  showTicket: false,
   showGroup: true,
-  showLogo: true,
+  showLogo: false,
   colorMode: 'color',
   fieldKeys: [],
   labelWidthMm: 62,

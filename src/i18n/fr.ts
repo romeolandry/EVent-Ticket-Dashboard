@@ -75,7 +75,7 @@ export default {
   },
   badge: {
     title: 'Badge — {name}',
-    group: 'Groupe {n}',
+    group: 'Groupe : {n}',
   },
   auth: {
     title: 'Connexion',
@@ -111,6 +111,8 @@ export default {
     close: 'Fermer',
     badgeFields: 'Champs du badge',
     showEventTitle: 'Titre de l’événement',
+    customTitleHint:
+      'Un retour à la ligne crée la 2e ligne du bandeau (ex. « Wach Auf » puis « Gelsenkirchen 2026 »).',
     customTitle: 'Titre personnalisé (vide = titre de l’événement)',
     showEmail: 'Email',
     showTicket: 'Billet',

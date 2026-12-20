@@ -77,7 +77,7 @@ export default {
   },
   badge: {
     title: 'Badge — {name}',
-    group: 'Group {n}',
+    group: 'Group: {n}',
   },
   auth: {
     title: 'Sign in',
@@ -112,6 +112,8 @@ export default {
     close: 'Close',
     badgeFields: 'Badge fields',
     showEventTitle: 'Event title',
+    customTitleHint:
+      'A line break starts the second line of the header (e.g. “Wach Auf” then “Gelsenkirchen 2026”).',
     customTitle: 'Custom title (empty = event title)',
     showEmail: 'Email',
     showTicket: 'Ticket',

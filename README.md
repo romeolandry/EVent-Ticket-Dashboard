@@ -119,7 +119,10 @@ Vite proxies `/api` and `/wp-api` to the backend on port 8890.
 Browsers cannot talk to USB printers without a print dialog, so direct
 printing goes through a **local agent** running on the PC the QL-800 is
 plugged into (`server/printAgent.mjs`, dependency-free Node ≥ 22.13). The SPA
-renders the badge on a canvas at the printer's native resolution and at the
+renders the badge (design: rounded frame, dotted header band with a bold
+italic 1–2 line title — enter a line break in the custom title, e.g.
+“Wach Auf” / “Gelsenkirchen 2026” — large centred name, small
+“Gruppe: N”; black and white) on a canvas at the printer's native resolution and at the
 configured **label size** (default **62 × 60 mm**: DK-22205 roll → 696 px wide
 @ 300 dpi; roll width 62/54/50/38/29/12 mm, length 25–200 mm, set under
 *Impression → Format de l'étiquette*, shared with all users, with a

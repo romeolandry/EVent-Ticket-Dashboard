@@ -77,7 +77,7 @@ export default {
   },
   badge: {
     title: 'Badge — {name}',
-    group: 'Gruppe {n}',
+    group: 'Gruppe: {n}',
   },
   auth: {
     title: 'Anmelden',
@@ -113,6 +113,8 @@ export default {
     close: 'Schließen',
     badgeFields: 'Badge-Felder',
     showEventTitle: 'Veranstaltungstitel',
+    customTitleHint:
+      'Ein Zeilenumbruch beginnt die zweite Zeile des Kopfbereichs (z. B. „Wach Auf“, dann „Gelsenkirchen 2026“).',
     customTitle: 'Eigener Titel (leer = Veranstaltungstitel)',
     showEmail: 'E-Mail',
     showTicket: 'Ticket',

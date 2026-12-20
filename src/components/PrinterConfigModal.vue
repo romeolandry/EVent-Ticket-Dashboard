@@ -152,13 +152,14 @@ function onSave() {
         </label>
         <div v-if="draft.showEventTitle" class="indent">
           <label class="field-label" for="badge-title">{{ t('printer.customTitle') }}</label>
-          <input
+          <textarea
             id="badge-title"
             v-model="draft.customTitle"
-            type="text"
-            class="text-input"
+            rows="2"
+            class="text-input title-input"
             :placeholder="eventTitle"
-          />
+          ></textarea>
+          <p class="sub">{{ t('printer.customTitleHint') }}</p>
         </div>
 
         <label class="check-row">
@@ -442,6 +443,11 @@ function onSave() {
 
 .section-gap {
   margin-top: 1.1rem;
+}
+
+.title-input {
+  resize: vertical;
+  font-family: inherit;
 }
 
 .size-field {
