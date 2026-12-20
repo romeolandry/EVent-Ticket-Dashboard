@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import PrinterStatus from '../PrinterStatus.vue'
 import { useNotificationsStore } from '@/stores/notifications'
 import { createTestI18n } from '@/test/i18n'
+import { createTestRouter } from '@/test/router'
 
 function healthResponse(body: Record<string, unknown>) {
   return new Response(JSON.stringify({ ok: true, printer: 'Brother QL-800', ...body }), {
@@ -15,7 +16,7 @@ function healthResponse(body: Record<string, unknown>) {
 function mountStatus(agentUrl = 'http://127.0.0.1:9100') {
   return mount(PrinterStatus, {
     props: { agentUrl, pollMs: 0 },
-    global: { plugins: [createTestI18n()] },
+    global: { plugins: [createTestI18n(), createTestRouter()] },
   })
 }
 
@@ -93,6 +94,32 @@ describe('PrinterStatus', () => {
 
     const notifications = useNotificationsStore()
     expect(notifications.notifications[0]?.message).toContain('n’est plus disponible (Hors ligne)')
+  })
+
+  it('propose le guide d’installation quand l’imprimante n’est pas disponible', async () => {
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
+    const wrapper = mountStatus()
+    await flushPromises()
+
+    const link = wrapper.find('a.guide-link')
+    expect(link.exists()).toBe(true)
+    expect(link.text()).toBe('Guide d’installation')
+    expect(link.attributes('href')).toBe('/docs/ql800')
+    expect(link.attributes('target')).toBe('_blank')
+  })
+
+  it('propose aussi le guide si l’imprimante est débranchée', async () => {
+    fetchMock.mockResolvedValue(healthResponse({ ready: false, code: 'disconnected' }))
+    const wrapper = mountStatus()
+    await flushPromises()
+    expect(wrapper.find('a.guide-link').exists()).toBe(true)
+  })
+
+  it('masque le guide quand l’imprimante est disponible', async () => {
+    fetchMock.mockResolvedValue(healthResponse({ ready: true, code: 'ready' }))
+    const wrapper = mountStatus()
+    await flushPromises()
+    expect(wrapper.find('a.guide-link').exists()).toBe(false)
   })
 
   it('accepte un ancien agent sans champ code (brotherQl)', async () => {

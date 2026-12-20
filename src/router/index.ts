@@ -12,6 +12,12 @@ const router = createRouter({
       component: DashboardView,
     },
     {
+      // Guide d'installation QL-800 : réservé aux utilisateurs connectés
+      path: '/docs/ql800',
+      name: 'docs-ql800',
+      component: () => import('@/views/Ql800DocsView.vue'),
+    },
+    {
       path: '/login',
       name: 'login',
       component: LoginView,

@@ -7,10 +7,11 @@ import { useNotificationsStore } from '@/stores/notifications'
 import { fetchSetting, saveSetting } from '@/services/settingsApi'
 import { DEFAULT_BADGE_CONFIG } from '@/types/badge'
 import { createTestI18n } from '@/test/i18n'
+import { createTestRouter } from '@/test/router'
 import type { Attendee } from '@/types/tickets'
 
 function mountView() {
-  return mount(DashboardView, { global: { plugins: [createTestI18n()] } })
+  return mount(DashboardView, { global: { plugins: [createTestI18n(), createTestRouter()] } })
 }
 
 vi.mock('@/services/wpApi', () => ({

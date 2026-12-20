@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { RouterLink } from 'vue-router'
 import { fieldLabel } from '@/services/fieldLabels'
 import { isAgentReady, pingPrintAgent } from '@/services/printAgentApi'
 import {
@@ -321,6 +322,11 @@ function onSave() {
         </div>
         <p v-if="ql800TestMessage" class="sub" role="status">{{ ql800TestMessage }}</p>
         <p class="sub">{{ t('printer.ql800Hint') }}</p>
+        <p class="sub">
+          <RouterLink :to="{ name: 'docs-ql800' }" target="_blank" class="guide-link">
+            {{ t('printerStatus.installGuide') }}
+          </RouterLink>
+        </p>
       </section>
 
       <footer class="actions-footer">
@@ -448,6 +454,11 @@ function onSave() {
 .title-input {
   resize: vertical;
   font-family: inherit;
+}
+
+.guide-link {
+  color: var(--color-accent);
+  font-weight: 600;
 }
 
 .size-field {

@@ -7,6 +7,7 @@
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 import { isAgentReady, pingPrintAgent, type PrintAgentStatus } from '@/services/printAgentApi'
 import { useNotificationsStore } from '@/stores/notifications'
 
@@ -16,13 +17,22 @@ const props = withDefaults(
     agentUrl: string
     /** Intervalle de contrôle automatique, 0 = désactivé. */
     pollMs?: number
+    /** Lien vers le guide d'installation si l'imprimante est indisponible. */
+    showGuideLink?: boolean
   }>(),
-  { pollMs: 30_000 },
+  { pollMs: 30_000, showGuideLink: true },
 )
 
 type State = 'pending' | 'ready' | 'problem' | 'unreachable'
 
 const { t, te, locale } = useI18n()
+const router = useRouter()
+
+/** Guide d'installation (nouvel onglet : le dashboard garde son état). */
+const guideHref = computed(() => router.resolve({ name: 'docs-ql800' }).href)
+const needsHelp = computed(
+  () => props.showGuideLink && (state.value === 'problem' || state.value === 'unreachable'),
+)
 const notifications = useNotificationsStore()
 
 const state = ref<State>('pending')
@@ -140,6 +150,15 @@ defineExpose({ check })
       <span class="name">{{ t('printerStatus.label') }}</span>
       <span class="state">{{ message }}</span>
     </span>
+    <a
+      v-if="needsHelp"
+      :href="guideHref"
+      target="_blank"
+      rel="noopener"
+      class="guide-link"
+    >
+      {{ t('printerStatus.installGuide') }}
+    </a>
     <button
       type="button"
       class="check-btn"
@@ -211,6 +230,13 @@ defineExpose({ check })
 
 .is-unreachable .state {
   color: #b91c1c;
+}
+
+.guide-link {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-accent);
+  white-space: nowrap;
 }
 
 .check-btn {

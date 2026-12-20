@@ -112,7 +112,14 @@ Event Tickets Plus).
   backend_missing, error), contrôlé au montage, toutes les 30 s (onglet
   visible) et via « Vérifier » (toast). Config
   agent via env : `QL800_BACKEND/HOST/PORT/MODEL/PRINTER/LABEL`. Guide
-  d'installation Windows (pilote Brother) : `Doc/brother-ql800-windows.md`.
+  d'installation Windows (pilote Brother) : `Doc/brother-ql800-windows.md`,
+  **affiché aussi dans l'app** (route protégée `/docs/ql800`,
+  `Ql800DocsView.vue`, import Vite `?raw`, rendu par le Markdown sûr
+  maison `src/services/markdown.ts` — tout échappé sauf `<kbd>`). La
+  pastille d'état propose le lien « Guide d'installation » (nouvel onglet)
+  dès que l'imprimante n'est pas disponible ; lien aussi dans la modale
+  « Impression ». Tests montant des composants avec liens : `createTestRouter()`
+  de `src/test/router.ts`.
 
 ## Déploiement (Docker)
 

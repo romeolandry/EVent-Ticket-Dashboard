@@ -115,6 +115,9 @@ Vite proxies `/api` and `/wp-api` to the backend on port 8890.
 > **Windows setup guide** (driver download, Editor Lite, agent autostart,
 > label size, troubleshooting): [Doc/brother-ql800-windows.md](Doc/brother-ql800-windows.md).
 > Brother driver: <https://www.brother.de/support/ql800/downloads>.
+> The same guide is available **inside the dashboard** for logged-in users at
+> `/docs/ql800`; the printer status badge links to it (*Installation guide*)
+> whenever the QL-800 is not available.
 
 Browsers cannot talk to USB printers without a print dialog, so direct
 printing goes through a **local agent** running on the PC the QL-800 is

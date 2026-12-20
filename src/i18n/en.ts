@@ -157,6 +157,7 @@ export default {
     label: 'QL-800 printer',
     check: 'Check',
     checking: 'Checking…',
+    installGuide: 'Installation guide',
     checkAria: 'Check whether the Brother QL-800 printer is available',
     pending: 'Not checked',
     ready: 'Available',
@@ -177,6 +178,10 @@ export default {
     notifyReady: 'Brother QL-800 available ({detail})',
     notifyProblem: 'Brother QL-800 unavailable: {message}',
     notifyLost: 'Warning: the Brother QL-800 is no longer available ({message})',
+  },
+  docs: {
+    back: 'Back to dashboard',
+    driverTitle: 'Brother QL-800 driver (Windows):',
   },
   notify: {
     testPrintOk: 'Test label {w} × {l} mm sent to the QL-800',

@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { mount } from '@vue/test-utils'
 import PrinterConfigModal from '@/components/PrinterConfigModal.vue'
 import { createTestI18n } from '@/test/i18n'
+import { createTestRouter } from '@/test/router'
 import { DEFAULT_BADGE_CONFIG } from '@/types/badge'
 import { DEFAULT_QL800_CONFIG } from '@/types/ql800'
 
@@ -28,7 +29,7 @@ function mountModal(
       attendeeEmails: [],
       ...props,
     },
-    global: { plugins: [createTestI18n()] },
+    global: { plugins: [createTestI18n(), createTestRouter()] },
   })
 }
 

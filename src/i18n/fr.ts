@@ -156,6 +156,7 @@ export default {
     label: 'Imprimante QL-800',
     check: 'Vérifier',
     checking: 'Vérification…',
+    installGuide: 'Guide d’installation',
     checkAria: 'Vérifier la disponibilité de l’imprimante Brother QL-800',
     pending: 'Non vérifiée',
     ready: 'Disponible',
@@ -176,6 +177,10 @@ export default {
     notifyReady: 'Brother QL-800 disponible ({detail})',
     notifyProblem: 'Brother QL-800 indisponible : {message}',
     notifyLost: 'Attention : la Brother QL-800 n’est plus disponible ({message})',
+  },
+  docs: {
+    back: 'Retour au dashboard',
+    driverTitle: 'Pilote Brother QL-800 (Windows) :',
   },
   notify: {
     testPrintOk: 'Étiquette de test {w} × {l} mm envoyée à la QL-800',
