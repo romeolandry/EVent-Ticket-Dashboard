@@ -2,7 +2,7 @@
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { fieldLabel } from '@/services/fieldLabels'
-import { pingPrintAgent } from '@/services/printAgentApi'
+import { isAgentReady, pingPrintAgent } from '@/services/printAgentApi'
 import type { BadgeConfig } from '@/types/badge'
 import type { Ql800Config } from '@/types/ql800'
 
@@ -78,9 +78,12 @@ async function testQl800Agent() {
   ql800TestMessage.value = ''
   try {
     const status = await pingPrintAgent(ql800Draft.value.agentUrl)
-    ql800TestMessage.value = status.brotherQl
-      ? t('printer.ql800TestOk', { model: status.model ?? 'QL-800', label: status.label ?? '62' })
-      : t('printer.ql800TestNoCli')
+    ql800TestMessage.value = isAgentReady(status)
+      ? t('printer.ql800TestOk', {
+          printer: status.printer ?? status.model ?? 'QL-800',
+          label: status.label ?? '62',
+        })
+      : t('printer.ql800TestNotReady', { detail: status.detail ?? '?' })
   } catch {
     ql800TestMessage.value = t('printer.ql800TestKo')
   } finally {

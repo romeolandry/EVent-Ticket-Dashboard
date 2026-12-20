@@ -48,7 +48,7 @@ Event Tickets Plus).
   paramètre **`check_in`** (et non `checked_in`, qui est en lecture seule).
 - Groupes de travail : pas de champ WP — assignations persistées **côté
   serveur dans SQLite** (`GET/PUT /api/groups?event=<id>`, base
-  `/data/groups.db` via `node:sqlite` embarqué dans Node 22 — table
+  `/data/groups.db` via `node:sqlite` embarqué dans Node (≥ 22.13) — table
   `attendee_group(event_id, attendee_id, group_number)` : une ligne par
   participant, réécrite à chaque changement ; accès :
   `server/groupsDb.mjs`, validation : `server/groupsStore.mjs`) et
@@ -84,12 +84,23 @@ Event Tickets Plus).
   en canvas (62 mm, 696 px @ 300 dpi — `src/services/badgeCanvas.ts`, contenu
   commun avec l'impression HTML via `badgeContent()` de `DashboardView`) et
   POSTe le PNG à un **agent local** tournant sur le PC relié à l'imprimante
-  en USB (`server/printAgent.mjs`, Node sans dépendances, qui appelle le CLI
-  Python `brother_ql` — logique pure testable : `server/ql800Print.mjs`).
+  en USB (`server/printAgent.mjs`, Node sans dépendances, `npm run
+  print-agent`). Backend `windows` (défaut sous Windows) : l'agent convertit
+  lui-même le PNG en commandes raster Brother (`server/ql800Raster.mjs`) et
+  l'envoie en RAW au spouleur (imprimante « Brother QL-800 » du pilote
+  officiel) via **un worker PowerShell persistant** (démarrer PowerShell +
+  Add-Type coûte ~5 s sur ce PC : ne pas relancer par impression). Backend
+  `brother_ql` (défaut ailleurs) : CLI Python `brother_ql`. Logique pure
+  testable : `server/ql800Print.mjs`, `server/ql800Raster.mjs`.
   L'URL de l'agent est **propre au poste** : localStorage `etp-ql800-agent`
   uniquement (`src/types/ql800.ts`), jamais partagée côté serveur. En cas
-  d'échec, repli automatique sur la fenêtre d'impression classique. Config
-  agent via env : `QL800_HOST/PORT/MODEL/PRINTER/LABEL`.
+  d'échec, repli automatique sur la fenêtre d'impression classique. Pastille
+  d'état dans l'en-tête du dashboard (`PrinterStatus.vue`) : `/healthz` de
+  l'agent renvoie un `code` (ready, not_found, disconnected — périphérique
+  USBPRINT du port absent —, offline, no_media, cover_open, jammed,
+  backend_missing, error), contrôlé au montage, toutes les 30 s (onglet
+  visible) et via « Vérifier » (toast). Config
+  agent via env : `QL800_BACKEND/HOST/PORT/MODEL/PRINTER/LABEL`.
 
 ## Déploiement (Docker)
 
@@ -114,5 +125,8 @@ Event Tickets Plus).
 
 - IPv6 cassée vers registry.npmjs.org : préfixer les commandes npm avec
   `NODE_OPTIONS=--dns-result-order=ipv4first`.
-- npm 10.9.8 échoue avec « edgesOut » sur ce projet :
-  utiliser `npm install --legacy-peer-deps`.
+- Node 26 LTS (nvm-windows : `nvm use 26.15.1`, image Docker `node:26-alpine`).
+  Avec npm 11, `npm ci` / `npm install` fonctionnent sans
+  `--legacy-peer-deps` (le bug « edgesOut » était celui de npm 10.9).
+- Node ≥ 25 expose un `localStorage` global qui masque celui de jsdom :
+  `vitest.config.ts` passe `--no-experimental-webstorage` aux workers.

@@ -66,8 +66,9 @@ describe('server/ql800Print — buildBrotherQlArgs', () => {
 })
 
 describe('server/ql800Print — agentConfigFromEnv', () => {
-  it('applique les valeurs par défaut', () => {
-    expect(agentConfigFromEnv({})).toEqual({
+  it('applique les valeurs par défaut hors Windows (backend brother_ql)', () => {
+    expect(agentConfigFromEnv({}, 'linux')).toEqual({
+      backend: 'brother_ql',
       host: '127.0.0.1',
       port: 9100,
       model: 'QL-800',
@@ -76,15 +77,37 @@ describe('server/ql800Print — agentConfigFromEnv', () => {
     })
   })
 
-  it('lit les variables d’environnement QL800_*', () => {
-    const config = agentConfigFromEnv({
-      QL800_HOST: '0.0.0.0',
-      QL800_PORT: '9200',
-      QL800_MODEL: 'QL-810W',
-      QL800_PRINTER: 'tcp://192.168.1.50',
-      QL800_LABEL: '62red',
+  it('utilise le spouleur Windows et l’imprimante « Brother QL-800 » sous Windows', () => {
+    expect(agentConfigFromEnv({}, 'win32')).toMatchObject({
+      backend: 'windows',
+      printer: 'Brother QL-800',
     })
+  })
+
+  it('QL800_BACKEND force le backend ; une valeur inconnue est ignorée', () => {
+    expect(agentConfigFromEnv({ QL800_BACKEND: 'brother_ql' }, 'win32').backend).toBe('brother_ql')
+    expect(agentConfigFromEnv({ QL800_BACKEND: 'Windows' }, 'linux').backend).toBe('windows')
+    expect(agentConfigFromEnv({ QL800_BACKEND: 'cups' }, 'linux').backend).toBe('brother_ql')
+  })
+
+  it('retombe sur le port 9100 si QL800_PORT est invalide', () => {
+    expect(agentConfigFromEnv({ QL800_PORT: 'abc' }, 'linux').port).toBe(9100)
+    expect(agentConfigFromEnv({ QL800_PORT: '70000' }, 'linux').port).toBe(9100)
+  })
+
+  it('lit les variables d’environnement QL800_*', () => {
+    const config = agentConfigFromEnv(
+      {
+        QL800_HOST: '0.0.0.0',
+        QL800_PORT: '9200',
+        QL800_MODEL: 'QL-810W',
+        QL800_PRINTER: 'tcp://192.168.1.50',
+        QL800_LABEL: '62red',
+      },
+      'linux',
+    )
     expect(config).toEqual({
+      backend: 'brother_ql',
       host: '0.0.0.0',
       port: 9200,
       model: 'QL-810W',

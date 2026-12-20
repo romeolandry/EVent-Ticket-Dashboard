@@ -5,6 +5,7 @@ import EventSelector from '@/components/EventSelector.vue'
 import AttendeeTable from '@/components/AttendeeTable.vue'
 import StatsModal from '@/components/StatsModal.vue'
 import PrinterConfigModal from '@/components/PrinterConfigModal.vue'
+import PrinterStatus from '@/components/PrinterStatus.vue'
 import { useEventsStore } from '@/stores/events'
 import { useAttendeesStore } from '@/stores/attendees'
 import { useNotificationsStore } from '@/stores/notifications'
@@ -25,7 +26,7 @@ import {
   type Ql800Config,
 } from '@/types/ql800'
 import { renderBadgePng, type BadgeRenderData } from '@/services/badgeCanvas'
-import { printBadgeOnQl800 } from '@/services/printAgentApi'
+import { PrintAgentError, printBadgeOnQl800 } from '@/services/printAgentApi'
 import { fetchSetting, saveSetting } from '@/services/settingsApi'
 import { useI18n } from 'vue-i18n'
 import type { Attendee } from '@/types/tickets'
@@ -240,7 +241,8 @@ function badgeContent(attendee: Attendee): BadgeRenderData {
   }
 }
 
-function printBadge(attendee: Attendee) {
+/** Ouvre la fenêtre d'impression classique ; false si le navigateur l'a bloquée. */
+function printBadge(attendee: Attendee): boolean {
   const data = badgeContent(attendee)
   const bw = data.colorMode === 'bw'
 
@@ -268,7 +270,7 @@ function printBadge(attendee: Attendee) {
   }
 
   const win = window.open('', '_blank', 'width=420,height=600')
-  if (!win) return
+  if (!win) return false
   win.document.write(`<!doctype html>
 <html lang="fr">
 <head>
@@ -307,6 +309,7 @@ function printBadge(attendee: Attendee) {
     win.focus()
     win.print()
   })
+  return true
 }
 
 /**
@@ -323,8 +326,17 @@ async function printBadgeQl800(attendee: Attendee) {
     notifications.notify(t('notify.badgePrintedQl800', { name: attendee.name }))
   } catch (error) {
     console.warn('[ql-800]', error)
-    notifications.notify(t('notify.ql800PrintError'))
-    printBadge(attendee)
+    const detail =
+      error instanceof PrintAgentError && error.code === 'unreachable'
+        ? t('printer.ql800TestKo')
+        : error instanceof Error
+          ? error.message
+          : String(error)
+    // Après un await, le navigateur peut bloquer la popup de repli
+    const opened = printBadge(attendee)
+    notifications.notify(
+      t(opened ? 'notify.ql800PrintError' : 'notify.ql800PrintBlocked', { detail }),
+    )
   } finally {
     printingId.value = null
   }
@@ -338,18 +350,21 @@ async function printBadgeQl800(attendee: Attendee) {
         <h1>{{ t('dashboard.title') }}</h1>
         <p class="subtitle">{{ t('dashboard.subtitle') }}</p>
       </div>
-      <div v-if="attendeesStore.selectedEventId != null" class="header-actions">
-        <button type="button" class="btn-secondary-plain" @click="showPrinterConfig = true">
-          {{ t('dashboard.printerConfig') }}
-        </button>
-        <button
-          type="button"
-          class="btn-primary"
-          :disabled="attendeesLoading || attendees.length === 0"
-          @click="showStats = true"
-        >
-          {{ t('dashboard.stats') }}
-        </button>
+      <div class="header-actions">
+        <PrinterStatus :agent-url="ql800Config.agentUrl" />
+        <template v-if="attendeesStore.selectedEventId != null">
+          <button type="button" class="btn-secondary-plain" @click="showPrinterConfig = true">
+            {{ t('dashboard.printerConfig') }}
+          </button>
+          <button
+            type="button"
+            class="btn-primary"
+            :disabled="attendeesLoading || attendees.length === 0"
+            @click="showStats = true"
+          >
+            {{ t('dashboard.stats') }}
+          </button>
+        </template>
       </div>
     </div>
 

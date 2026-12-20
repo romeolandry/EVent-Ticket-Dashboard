@@ -1,18 +1,18 @@
 # ---- Build ----
-FROM node:22-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /app
 
 COPY package.json package-lock.json ./
-# --legacy-peer-deps : nécessaire avec npm 10.9.8 sur ce projet (voir AGENTS.md)
+# Node 26 / npm 11 : plus besoin de --legacy-peer-deps (bug « edgesOut » de npm 10)
 ENV NODE_OPTIONS=--dns-result-order=ipv4first
-RUN npm ci --legacy-peer-deps
+RUN npm ci
 
 COPY . .
 RUN npm run build
 
 # ---- Production ----
 # Node : sert la SPA + l'API d'authentification (liste d'emails hors racine web)
-FROM node:22-alpine
+FROM node:26-alpine
 WORKDIR /app
 
 COPY --from=build /app/dist ./dist

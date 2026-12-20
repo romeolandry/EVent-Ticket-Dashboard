@@ -93,8 +93,9 @@ Nothing secret ever reaches the browser bundle: the frontend only knows
 ## Development
 
 Environment notes (this machine): prefix npm installs with
-`NODE_OPTIONS=--dns-result-order=ipv4first` (broken IPv6 to the npm registry)
-and use `npm install --legacy-peer-deps`.
+`NODE_OPTIONS=--dns-result-order=ipv4first` (broken IPv6 to the npm registry).
+Use Node 26 (current LTS; `nvm use 26.15.1`) — Node ≤ 22.11 lacks
+`node:sqlite` without a flag and cannot run the jsdom tests.
 
 Two processes are required:
 
@@ -113,33 +114,54 @@ Vite proxies `/api` and `/wp-api` to the backend on port 8890.
 
 Browsers cannot talk to USB printers without a print dialog, so direct
 printing goes through a **local agent** running on the PC the QL-800 is
-plugged into (`server/printAgent.mjs`, dependency-free Node ≥ 22). The SPA
+plugged into (`server/printAgent.mjs`, dependency-free Node ≥ 22.13). The SPA
 renders the badge on a canvas at the printer's native resolution (62 mm
-continuous roll DK-22205 → 696 px @ 300 dpi) and POSTs the PNG to the agent,
-which hands it to the Python [`brother_ql`](https://pypi.org/project/brother-ql/)
-CLI (automatic cut included).
+continuous roll DK-22205 → 696 px @ 300 dpi) and POSTs the PNG to the agent.
+Two backends (automatic cut in both):
+
+- **`windows`** (default on Windows): uses the printer installed by the
+  official Brother driver (`Brother QL-800`). The agent converts the PNG to
+  Brother raster commands itself (`server/ql800Raster.mjs`) and sends them
+  to the Windows spooler as RAW data through a single long-lived PowerShell
+  worker (`winspool.drv`). No Python, no `brother_ql`, no driver swap.
+- **`brother_ql`** (default elsewhere, e.g. Linux): hands the PNG to the
+  Python [`brother_ql`](https://pypi.org/project/brother-ql/) CLI.
 
 Setup on the reception PC:
 
 ```sh
+# Windows: install the Brother QL-800 driver, plug the printer in (Editor
+# Lite LED off), then:
+npm run print-agent            # = node server/printAgent.mjs
+
+# Linux:
 python3 -m pip install brother_ql
 brother_ql discover            # find the printer URI (e.g. file:///dev/usb/lp0)
-node server/printAgent.mjs
+QL800_PRINTER=file:///dev/usb/lp0 node server/printAgent.mjs
 ```
 
 Then, in the dashboard's **Impression** modal, set the agent URL
-(default `http://127.0.0.1:9100`) — this setting lives in `localStorage`
-(`etp-ql800-agent`) because it is specific to each workstation. The QL-800
-button in the attendee table prints instantly, with the same rules as the
-classic print (checked in + group assigned); on failure it falls back to the
-classic print window.
+(default `http://127.0.0.1:9100`) and click **Test connection**. The
+setting lives in `localStorage` (`etp-ql800-agent`) because it is specific to
+each workstation. The dashboard header shows a live **printer status** badge
+(checked on load, every 30 s while the tab is visible, and on demand with
+**Check**): available, not installed, not connected (USB device absent —
+cable, power, Editor Lite LED), offline, out of labels, cover open, paper
+jam, or agent unreachable; a toast warns when the printer stops being
+available. The QL-800 button in the attendee table prints instantly,
+with the same rules as the classic print (checked in + group assigned); on
+failure the toast shows the agent's error and it falls back to the classic
+print window.
 
-Agent environment variables: `QL800_HOST` (`127.0.0.1`), `QL800_PORT`
-(`9100`), `QL800_MODEL` (`QL-800`), `QL800_PRINTER` (`file:///dev/usb/lp0`),
-`QL800_LABEL` (`62`). Pure logic (payload validation, CLI args) lives in
-`server/ql800Print.mjs` and is unit-tested; the frontend pieces are
-`src/services/badgeCanvas.ts`, `src/services/printAgentApi.ts` and
-`src/types/ql800.ts`.
+Agent environment variables: `QL800_BACKEND` (`windows` on Windows, else
+`brother_ql`), `QL800_HOST` (`127.0.0.1`), `QL800_PORT` (`9100`),
+`QL800_PRINTER` (Windows printer name `Brother QL-800`, or the brother_ql URI
+`file:///dev/usb/lp0`), `QL800_LABEL` (`62`; continuous rolls 12, 29, 38, 50,
+54, 62 with the `windows` backend), `QL800_MODEL` (`QL-800`, brother_ql only).
+Pure logic (payload validation, CLI args, PNG → raster) lives in
+`server/ql800Print.mjs` and `server/ql800Raster.mjs` and is unit-tested; the
+frontend pieces are `src/services/badgeCanvas.ts`,
+`src/services/printAgentApi.ts` and `src/types/ql800.ts`.
 
 ### Commands
 
@@ -169,7 +191,7 @@ docker run -d -p 8080:8080 \
   event-ticket-plus-dashboard
 ```
 
-- Image: multi-stage build (`node:22-alpine` build → Node runtime), runs as
+- Image: multi-stage build (`node:26-alpine` build → `node:26-alpine` runtime), runs as
   the unprivileged `node` user.
 - The email allow-list lives in `/data/allowed-emails.json` inside a volume —
   it is served over HTTP by **nothing**.
