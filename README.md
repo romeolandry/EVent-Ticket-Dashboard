@@ -112,11 +112,18 @@ Vite proxies `/api` and `/wp-api` to the backend on port 8890.
 
 ## Brother QL-800 direct printing
 
+> **Windows setup guide** (driver download, Editor Lite, agent autostart,
+> label size, troubleshooting): [Doc/brother-ql800-windows.md](Doc/brother-ql800-windows.md).
+> Brother driver: <https://www.brother.de/support/ql800/downloads>.
+
 Browsers cannot talk to USB printers without a print dialog, so direct
 printing goes through a **local agent** running on the PC the QL-800 is
 plugged into (`server/printAgent.mjs`, dependency-free Node ≥ 22.13). The SPA
-renders the badge on a canvas at the printer's native resolution (62 mm
-continuous roll DK-22205 → 696 px @ 300 dpi) and POSTs the PNG to the agent.
+renders the badge on a canvas at the printer's native resolution and at the
+configured **label size** (default **62 × 60 mm**: DK-22205 roll → 696 px wide
+@ 300 dpi; roll width 62/54/50/38/29/12 mm, length 25–200 mm, set under
+*Impression → Format de l'étiquette*, shared with all users, with a
+*test label* button) and POSTs the PNG plus the roll width to the agent.
 Two backends (automatic cut in both):
 
 - **`windows`** (default on Windows): uses the printer installed by the
@@ -130,8 +137,9 @@ Two backends (automatic cut in both):
 Setup on the reception PC:
 
 ```sh
-# Windows: install the Brother QL-800 driver, plug the printer in (Editor
-# Lite LED off), then:
+# Windows: install the Brother QL-800 driver
+# (https://www.brother.de/support/ql800/downloads), plug the printer in
+# (Editor Lite LED off), then — details in Doc/brother-ql800-windows.md:
 npm run print-agent            # = node server/printAgent.mjs
 
 # Linux:

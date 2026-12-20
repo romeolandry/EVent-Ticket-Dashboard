@@ -52,6 +52,17 @@ describe('services/printAgentApi — printBadgeOnQl800', () => {
     expect(JSON.parse(String(init?.body))).toEqual({ image: 'data:image/png;base64,AAAA' })
   })
 
+  it('transmet la largeur du rouleau (label) à l’agent', async () => {
+    const fetchMock = stubFetch(async () => new Response('{}', { status: 200 }))
+    await printBadgeOnQl800('http://127.0.0.1:9100', 'data:image/png;base64,AAAA', 62)
+
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    expect(JSON.parse(String(init?.body))).toEqual({
+      image: 'data:image/png;base64,AAAA',
+      label: '62',
+    })
+  })
+
   it('lève PrintAgentError « failed » avec le détail du serveur', async () => {
     stubFetch(
       async () =>

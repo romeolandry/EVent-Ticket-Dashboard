@@ -16,6 +16,38 @@ export interface BadgeConfig {
   colorMode: 'color' | 'bw'
   /** Clés des champs personnalisés WordPress affichés sur le badge. */
   fieldKeys: string[]
+  /** Largeur du rouleau continu chargé dans la QL-800 (mm). */
+  labelWidthMm: LabelWidthMm
+  /** Longueur du badge imprimé (mm), coupe comprise. */
+  labelLengthMm: number
+}
+
+/**
+ * Rouleaux continus Brother DK supportés par la QL-800, avec leur largeur
+ * imprimable en points à 300 dpi (doc Brother — même table que
+ * server/ql800Raster.mjs). 62 mm = DK-22205, le format badge standard.
+ */
+export const LABEL_WIDTHS_MM = [62, 54, 50, 38, 29, 12] as const
+export type LabelWidthMm = (typeof LABEL_WIDTHS_MM)[number]
+
+export const LABEL_PRINTABLE_DOTS: Record<LabelWidthMm, number> = {
+  62: 696,
+  54: 590,
+  50: 554,
+  38: 413,
+  29: 306,
+  12: 106,
+}
+
+export const LABEL_LENGTH_MIN_MM = 25
+export const LABEL_LENGTH_MAX_MM = 200
+
+/** Résolution de la tête QL-800. */
+export const PRINTER_DPI = 300
+
+/** Millimètres → points à 300 dpi. */
+export function mmToDots(mm: number): number {
+  return Math.round((mm * PRINTER_DPI) / 25.4)
 }
 
 export const DEFAULT_BADGE_CONFIG: BadgeConfig = {
@@ -27,6 +59,24 @@ export const DEFAULT_BADGE_CONFIG: BadgeConfig = {
   showLogo: true,
   colorMode: 'color',
   fieldKeys: [],
+  labelWidthMm: 62,
+  labelLengthMm: 60,
+}
+
+function normalizeLabelWidth(value: unknown): LabelWidthMm {
+  const width = Number(value)
+  return (LABEL_WIDTHS_MM as readonly number[]).includes(width)
+    ? (width as LabelWidthMm)
+    : DEFAULT_BADGE_CONFIG.labelWidthMm
+}
+
+/** Longueur entière, bornée à [25, 200] mm ; défaut 60 si invalide. */
+export function normalizeLabelLength(value: unknown): number {
+  const length = Number(value)
+  if (value === null || value === '' || !Number.isFinite(length)) {
+    return DEFAULT_BADGE_CONFIG.labelLengthMm
+  }
+  return Math.min(LABEL_LENGTH_MAX_MM, Math.max(LABEL_LENGTH_MIN_MM, Math.round(length)))
 }
 
 export const BADGE_CONFIG_STORAGE_KEY = 'etp-badge-config'
@@ -42,6 +92,8 @@ export function normalizeBadgeConfig(value: unknown): BadgeConfig {
     fieldKeys: Array.isArray(parsed.fieldKeys)
       ? parsed.fieldKeys.filter((k): k is string => typeof k === 'string')
       : [],
+    labelWidthMm: normalizeLabelWidth(parsed.labelWidthMm),
+    labelLengthMm: normalizeLabelLength(parsed.labelLengthMm ?? DEFAULT_BADGE_CONFIG.labelLengthMm),
   }
 }
 

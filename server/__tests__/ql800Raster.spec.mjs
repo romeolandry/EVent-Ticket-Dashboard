@@ -147,3 +147,30 @@ describe('server/ql800Raster — buildQlRasterJob', () => {
     expect(() => buildQlRasterJob(png, { label: '62red' })).toThrow('non supportée')
   })
 })
+
+describe('server/ql800Raster — étiquette de 62 × 60 mm', () => {
+  // Image produite par le dashboard pour 62 × 60 mm : 696 × 639 px
+  // (60 mm = 709 points, moins 2 × 35 points d'avance ajoutés par l'imprimante)
+  const HEIGHT = 709 - 2 * 35
+  const png = encodePng(696, HEIGHT, rgbaImage(696, HEIGHT, [[0, 0], [695, HEIGHT - 1]]))
+
+  it('annonce 639 lignes raster sur rouleau continu 62 mm', () => {
+    const job = buildQlRasterJob(png, { label: '62' })
+    const info = job.subarray(406, 419)
+    expect(info[4]).toBe(0x0a) // continu
+    expect(info[5]).toBe(62) // largeur mm
+    expect(info.readUInt32LE(7)).toBe(HEIGHT)
+  })
+
+  it('contient exactement une ligne de 90 octets par pixel de hauteur', () => {
+    const job = buildQlRasterJob(png, { label: '62' })
+    const rows = job.subarray(436, job.length - 1)
+    expect(rows.length).toBe(HEIGHT * (3 + QL_LINE_BYTES))
+    // marge de coupe : avance de 35 points (≈ 3 mm) en tête et en fin
+    expect(Array.from(job.subarray(431, 436))).toEqual([0x1b, 0x69, 0x64, 35, 0])
+  })
+
+  it('refuse l’image 62 mm sur un rouleau plus étroit (29 mm)', () => {
+    expect(() => buildQlRasterJob(png, { label: '29' })).toThrow('image trop large')
+  })
+})

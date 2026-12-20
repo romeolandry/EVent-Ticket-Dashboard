@@ -81,7 +81,11 @@ Event Tickets Plus).
   cache hors-ligne. Service front : `src/services/settingsApi.ts`,
   normalisation : `normalizeBadgeConfig` dans `src/types/badge.ts`.
 - Impression directe Brother QL-800 (sans dialogue) : le front rend le badge
-  en canvas (62 mm, 696 px @ 300 dpi — `src/services/badgeCanvas.ts`, contenu
+  en canvas au **format configuré** (`labelWidthMm`/`labelLengthMm` de
+  `BadgeConfig`, défaut **62 × 60 mm** ; rouleaux 62/54/50/38/29/12 mm,
+  longueur 25–200 mm ; l'image fait largeur imprimable × (longueur − 2 × 35
+  points d'avance) ; bouton « étiquette de test » ; le rouleau est envoyé à
+  l'agent dans le champ `label` du POST /print) (696 px @ 300 dpi en 62 mm — `src/services/badgeCanvas.ts`, contenu
   commun avec l'impression HTML via `badgeContent()` de `DashboardView`) et
   POSTe le PNG à un **agent local** tournant sur le PC relié à l'imprimante
   en USB (`server/printAgent.mjs`, Node sans dépendances, `npm run
@@ -100,7 +104,8 @@ Event Tickets Plus).
   USBPRINT du port absent —, offline, no_media, cover_open, jammed,
   backend_missing, error), contrôlé au montage, toutes les 30 s (onglet
   visible) et via « Vérifier » (toast). Config
-  agent via env : `QL800_BACKEND/HOST/PORT/MODEL/PRINTER/LABEL`.
+  agent via env : `QL800_BACKEND/HOST/PORT/MODEL/PRINTER/LABEL`. Guide
+  d'installation Windows (pilote Brother) : `Doc/brother-ql800-windows.md`.
 
 ## Déploiement (Docker)
 

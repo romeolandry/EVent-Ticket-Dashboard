@@ -131,6 +131,14 @@ export default {
     addExcluded: 'Exclude',
     removeExcluded: 'Remove {email} from the exclusion list',
     excludedEmpty: 'No excluded emails.',
+    labelSection: 'Label size',
+    labelWidth: 'Roll width',
+    labelWidthOption: '{mm} mm ({roll})',
+    labelLength: 'Badge length (mm)',
+    labelHint:
+      'Default 62 × 60 mm. The width must match the roll loaded in the QL-800; the length can range from {min} to {max} mm.',
+    testPrint: 'Print test label',
+    testPrinting: 'Printing…',
     ql800Section: 'Brother QL-800 printer',
     ql800AgentLabel: 'Local print agent URL',
     ql800Hint:
@@ -169,6 +177,8 @@ export default {
     notifyLost: 'Warning: the Brother QL-800 is no longer available ({message})',
   },
   notify: {
+    testPrintOk: 'Test label {w} × {l} mm sent to the QL-800',
+    testPrintError: 'Test label {w} × {l} mm not printed: {detail}',
     dismiss: 'Dismiss notification',
     groupAssigned: '{name} → group {n}',
     groupRemoved: 'Group removed for {name}',

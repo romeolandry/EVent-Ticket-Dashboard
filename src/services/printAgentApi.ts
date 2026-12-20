@@ -56,14 +56,23 @@ export async function pingPrintAgent(agentUrl: string): Promise<PrintAgentStatus
   }
 }
 
-/** Envoie un PNG (data URL) à l'agent pour impression immédiate. */
-export async function printBadgeOnQl800(agentUrl: string, pngDataUrl: string): Promise<void> {
+/**
+ * Envoie un PNG (data URL) à l'agent pour impression immédiate. `labelWidthMm`
+ * indique le rouleau chargé (ex. 62) ; absent = rouleau par défaut de l'agent.
+ */
+export async function printBadgeOnQl800(
+  agentUrl: string,
+  pngDataUrl: string,
+  labelWidthMm?: number,
+): Promise<void> {
   let response: Response
   try {
     response = await fetch(`${normalizeAgentUrl(agentUrl)}/print`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ image: pngDataUrl }),
+      body: JSON.stringify(
+        labelWidthMm ? { image: pngDataUrl, label: String(labelWidthMm) } : { image: pngDataUrl },
+      ),
       // > délai côté agent (30 s) pour recevoir son message d'erreur
       signal: AbortSignal.timeout(40_000),
     })

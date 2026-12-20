@@ -14,6 +14,7 @@ function mountModal(
     groupCount: number
     excludedEmails: string[]
     attendeeEmails: string[]
+    testPrinting: boolean
   }> = {},
 ) {
   return mount(PrinterConfigModal, {
@@ -144,5 +145,54 @@ describe('PrinterConfigModal', () => {
     await wrapper.find('.overlay').trigger('click.self')
 
     expect(wrapper.emitted('close')).toHaveLength(2)
+  })
+
+  it('propose 62 × 60 mm par défaut et enregistre un format modifié', async () => {
+    const wrapper = mountModal()
+    const width = wrapper.find('#label-width')
+    const length = wrapper.find('#label-length')
+    expect((width.element as HTMLSelectElement).value).toBe('62')
+    expect((length.element as HTMLInputElement).value).toBe('60')
+
+    await width.setValue('50')
+    await length.setValue('80')
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Enregistrer')!
+      .trigger('click')
+
+    const saved = wrapper.emitted('save')?.[0]?.[0] as typeof DEFAULT_BADGE_CONFIG
+    expect(saved.labelWidthMm).toBe(50)
+    expect(saved.labelLengthMm).toBe(80)
+  })
+
+  it('borne la longueur saisie (25–200 mm)', async () => {
+    const wrapper = mountModal()
+    const length = wrapper.find('#label-length')
+    await length.setValue('5')
+    await length.trigger('blur')
+    expect((length.element as HTMLInputElement).value).toBe('25')
+    await length.setValue('999')
+    await length.trigger('blur')
+    expect((length.element as HTMLInputElement).value).toBe('200')
+  })
+
+  it('« Imprimer une étiquette de test » émet le format en cours (60 mm)', async () => {
+    const wrapper = mountModal()
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Imprimer une étiquette de test')!
+      .trigger('click')
+
+    const config = wrapper.emitted('testPrint')?.[0]?.[0] as typeof DEFAULT_BADGE_CONFIG
+    expect(config.labelWidthMm).toBe(62)
+    expect(config.labelLengthMm).toBe(60)
+    expect(wrapper.emitted('save')).toBeUndefined() // test sans enregistrer
+  })
+
+  it('désactive le bouton de test pendant l’impression', () => {
+    const wrapper = mountModal({ testPrinting: true })
+    const button = wrapper.findAll('button').find((b) => b.text() === 'Impression…')
+    expect(button?.attributes('disabled')).toBeDefined()
   })
 })

@@ -23,7 +23,8 @@
  *   QL800_MODEL    (QL-800 — backend brother_ql)
  *   QL800_PRINTER  (windows : nom de l'imprimante, « Brother QL-800 » ;
  *                   brother_ql : URI, file:///dev/usb/lp0)
- *   QL800_LABEL    (62 — rouleau continu 62 mm, ex. DK-22205)
+ *   QL800_LABEL    (62 — rouleau par défaut ; le dashboard envoie le sien à
+ *                   chaque impression : champ `label` du POST /print)
  */
 import { createServer } from 'node:http'
 import { spawn } from 'node:child_process'
@@ -35,9 +36,12 @@ import {
   agentConfigFromEnv,
   buildBrotherQlArgs,
   parsePngDataUrl,
+  resolveLabel,
   WINDOWS_SPOOLER_WORKER_SCRIPT,
 } from './ql800Print.mjs'
-import { buildQlRasterJob } from './ql800Raster.mjs'
+import { buildQlRasterJob, QL_ENDLESS_LABELS } from './ql800Raster.mjs'
+
+const WINDOWS_LABELS = Object.keys(QL_ENDLESS_LABELS)
 
 const config = agentConfigFromEnv(process.env)
 const PRINT_TIMEOUT_MS = 30_000
@@ -180,10 +184,10 @@ async function checkBackend() {
 }
 
 /** Imprime un PNG via le backend configuré ; rejette avec un message utile. */
-async function printPng(png) {
+async function printPng(png, label) {
   const id = randomUUID()
   if (config.backend === 'windows') {
-    const job = buildQlRasterJob(png, { label: config.label })
+    const job = buildQlRasterJob(png, { label })
     const jobPath = join(tmpdir(), `etp-badge-${id}.bin`)
     try {
       await writeFile(jobPath, job)
@@ -201,7 +205,7 @@ async function printPng(png) {
     const args = buildBrotherQlArgs({
       model: config.model,
       printer: config.printer,
-      label: config.label,
+      label,
       imagePath,
     })
     const { code, stderr } = await run('brother_ql', args)
@@ -258,10 +262,12 @@ async function handlePrint(req, res) {
   }
   const png = parsePngDataUrl(body?.image, MAX_IMAGE_BYTES)
   if (!png) return json(res, 400, { error: 'invalid_image' })
+  const label = resolveLabel(body?.label, config, WINDOWS_LABELS)
+  if (!label) return json(res, 400, { error: 'invalid_label', detail: `étiquette « ${body?.label} » non supportée` })
 
   try {
-    await enqueue(() => printPng(png))
-    console.log(`[ql-800] badge imprimé (${png.length} octets)`)
+    await enqueue(() => printPng(png, label))
+    console.log(`[ql-800] badge imprimé (rouleau ${label} mm, ${png.length} octets)`)
     return json(res, 200, { ok: true })
   } catch (error) {
     const detail = String(error?.message ?? error)

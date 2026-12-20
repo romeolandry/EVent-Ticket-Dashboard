@@ -1,12 +1,30 @@
 /**
  * Rendu du badge en PNG pour l'impression directe sur Brother QL-800
- * (rouleau continu 62 mm, DK-22205). Le canvas est dessiné à la résolution
- * native de l'imprimante : 696 pixels imprimables de large à 300 dpi —
- * brother_ql n'a ainsi aucune mise à l'échelle à faire.
+ * (rouleau continu, 62 mm DK-22205 par défaut). Le contenu est dessiné sur
+ * une mise en page de référence de 696 px (62 mm @ 300 dpi), puis placé —
+ * réduit si nécessaire, centré — sur un canvas aux dimensions exactes de
+ * l'étiquette : largeur imprimable du rouleau × longueur demandée. L'agent
+ * n'a ainsi aucune mise à l'échelle à faire.
  */
+import { LABEL_PRINTABLE_DOTS, mmToDots, type LabelWidthMm } from '@/types/badge'
 
 /** Largeur imprimable d'un rouleau 62 mm sur QL-800 (300 dpi). */
 export const LABEL_WIDTH_PX = 696
+
+/**
+ * Avance (marge) que la QL-800 ajoute en début et en fin d'étiquette
+ * continue (ESC i d = 35 points, ≈ 3 mm) : retirée de la hauteur de l'image
+ * pour que l'étiquette coupée mesure la longueur demandée.
+ */
+export const FEED_MARGIN_DOTS = 35
+
+/** Dimensions en pixels de l'image à envoyer pour une étiquette donnée. */
+export function labelImageSize(widthMm: LabelWidthMm, lengthMm: number) {
+  return {
+    width: LABEL_PRINTABLE_DOTS[widthMm],
+    height: Math.max(1, mmToDots(lengthMm) - 2 * FEED_MARGIN_DOTS),
+  }
+}
 
 export interface BadgeField {
   label: string
@@ -25,6 +43,10 @@ export interface BadgeRenderData {
   email: string | null
   fields: BadgeField[]
   colorMode: 'color' | 'bw'
+  /** Largeur du rouleau (mm) ; défaut 62. */
+  labelWidthMm?: LabelWidthMm
+  /** Longueur de l'étiquette (mm) ; absent = ajustée au contenu. */
+  labelLengthMm?: number | null
 }
 
 export interface BadgeCanvasDeps {
@@ -173,15 +195,38 @@ export async function renderBadgePng(
   }
 
   y += MARGIN_Y
+  const contentHeight = Math.min(y, MAX_HEIGHT_PX)
 
-  // Recadrage à la hauteur exacte du contenu (rouleau continu + coupe auto)
+  // Étiquette finale : largeur imprimable du rouleau × longueur demandée
+  // (ou hauteur du contenu si aucune longueur). Le contenu est réduit pour
+  // tenir dans les deux dimensions, jamais agrandi, puis centré.
+  const widthMm = data.labelWidthMm ?? 62
+  const targetWidth = LABEL_PRINTABLE_DOTS[widthMm]
+  const widthScale = Math.min(1, targetWidth / LABEL_WIDTH_PX)
+  const targetHeight = data.labelLengthMm
+    ? labelImageSize(widthMm, data.labelLengthMm).height
+    : Math.ceil(contentHeight * widthScale)
+  const scale = Math.min(widthScale, targetHeight / contentHeight)
+  const drawWidth = LABEL_WIDTH_PX * scale
+  const drawHeight = contentHeight * scale
+
   const final = createCanvas()
-  final.width = LABEL_WIDTH_PX
-  final.height = y
+  final.width = targetWidth
+  final.height = targetHeight
   const finalCtx = final.getContext('2d')
   if (!finalCtx) throw new Error('canvas 2d indisponible')
   finalCtx.fillStyle = '#ffffff'
   finalCtx.fillRect(0, 0, final.width, final.height)
-  finalCtx.drawImage(canvas, 0, 0)
+  finalCtx.drawImage(
+    canvas,
+    0,
+    0,
+    LABEL_WIDTH_PX,
+    contentHeight,
+    (targetWidth - drawWidth) / 2,
+    (targetHeight - drawHeight) / 2,
+    drawWidth,
+    drawHeight,
+  )
   return final.toDataURL('image/png')
 }

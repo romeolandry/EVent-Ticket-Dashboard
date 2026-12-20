@@ -51,6 +51,25 @@ export function buildBrotherQlArgs({
   return ['-b', 'file', '-p', String(printer), '-m', String(model), 'print', '-l', String(label), String(imagePath)]
 }
 
+/**
+ * Rouleau à utiliser pour une impression : celui demandé par le client
+ * (`label` du POST /print, ex. 62) ou, à défaut, celui de la config de
+ * l'agent. Backend `windows` : rouleaux continus supportés uniquement
+ * (12, 29, 38, 50, 54, 62) ; `brother_ql` : identifiant alphanumérique
+ * (ex. 62red). Retourne null si la valeur demandée est invalide.
+ *
+ * @param {unknown} requested
+ * @param {{ backend: string, label: string }} config
+ * @param {readonly string[]} windowsLabels
+ * @returns {string | null}
+ */
+export function resolveLabel(requested, config, windowsLabels) {
+  if (requested === undefined || requested === null || requested === '') return String(config.label)
+  const label = String(requested).trim()
+  if (config.backend === 'windows') return windowsLabels.includes(label) ? label : null
+  return /^[0-9a-z]{1,16}$/i.test(label) ? label : null
+}
+
 /** Backends d'impression : spouleur Windows (RAW) ou CLI Python brother_ql. */
 export const BACKENDS = ['windows', 'brother_ql']
 

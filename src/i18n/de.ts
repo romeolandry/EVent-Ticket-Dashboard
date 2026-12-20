@@ -132,6 +132,14 @@ export default {
     addExcluded: 'Ausschließen',
     removeExcluded: '{email} von der Ausschlussliste entfernen',
     excludedEmpty: 'Keine ausgeschlossenen E-Mails.',
+    labelSection: 'Etikettenformat',
+    labelWidth: 'Rollenbreite',
+    labelWidthOption: '{mm} mm ({roll})',
+    labelLength: 'Badge-Länge (mm)',
+    labelHint:
+      'Standard 62 × 60 mm. Die Breite muss der in den QL-800 eingelegten Rolle entsprechen; die Länge reicht von {min} bis {max} mm.',
+    testPrint: 'Testetikett drucken',
+    testPrinting: 'Druckt…',
     ql800Section: 'Brother-QL-800-Drucker',
     ql800AgentLabel: 'URL des lokalen Druckagenten',
     ql800Hint:
@@ -170,6 +178,8 @@ export default {
     notifyLost: 'Achtung: Der Brother QL-800 ist nicht mehr verfügbar ({message})',
   },
   notify: {
+    testPrintOk: 'Testetikett {w} × {l} mm an den QL-800 gesendet',
+    testPrintError: 'Testetikett {w} × {l} mm nicht gedruckt: {detail}',
     dismiss: 'Benachrichtigung schließen',
     groupAssigned: '{name} → Gruppe {n}',
     groupRemoved: 'Gruppe entfernt für {name}',

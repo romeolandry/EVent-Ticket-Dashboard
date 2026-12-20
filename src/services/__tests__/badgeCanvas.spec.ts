@@ -1,6 +1,8 @@
 import { describe, it, expect, vi } from 'vitest'
 import {
+  FEED_MARGIN_DOTS,
   LABEL_WIDTH_PX,
+  labelImageSize,
   renderBadgePng,
   type BadgeRenderData,
 } from '@/services/badgeCanvas'
@@ -25,7 +27,7 @@ function createMockCanvas() {
       calls.fillText.push(String(text))
       calls.fonts.push(font)
     }),
-    drawImage: vi.fn<() => void>(() => {
+    drawImage: vi.fn<(...args: unknown[]) => void>(() => {
       calls.drawImage++
       if (ctx.filter !== 'none') calls.filters.push(ctx.filter)
     }),
@@ -121,5 +123,51 @@ describe('services/badgeCanvas — renderBadgePng', () => {
     await renderBadgePng({ ...FULL_BADGE, colorMode: 'bw' }, deps)
 
     expect(deps.scratch.calls.filters).toContain('grayscale(1)')
+  })
+
+  it('produit une étiquette de 62 × 60 mm aux dimensions exactes (696 × 639 px)', async () => {
+    const deps = mountDeps()
+    await renderBadgePng({ ...FULL_BADGE, labelWidthMm: 62, labelLengthMm: 60 }, deps)
+
+    // 60 mm = 709 points, moins l'avance de 35 points ajoutée par la QL-800
+    // en début et en fin d'étiquette → étiquette coupée de 60 mm
+    expect(labelImageSize(62, 60)).toEqual({ width: 696, height: 709 - 2 * FEED_MARGIN_DOTS })
+    expect(deps.final.canvas.width).toBe(696)
+    expect(deps.final.canvas.height).toBe(639)
+  })
+
+  it('centre le contenu dans l’étiquette de 60 mm sans l’agrandir', async () => {
+    const deps = mountDeps()
+    await renderBadgePng({ ...FULL_BADGE, labelWidthMm: 62, labelLengthMm: 60 }, deps)
+
+    const args = deps.final.ctx.drawImage.mock.calls[0] as number[]
+    const [, , , srcW, srcH, dx, dy, dw, dh] = args
+    expect(srcW).toBe(LABEL_WIDTH_PX)
+    expect(dw).toBeLessThanOrEqual(696)
+    expect(dh).toBeLessThanOrEqual(639)
+    expect(dw! / dh!).toBeCloseTo(srcW! / srcH!) // proportions conservées
+    expect(dx).toBeCloseTo((696 - dw!) / 2)
+    expect(dy).toBeCloseTo((639 - dh!) / 2)
+  })
+
+  it('réduit le contenu pour une étiquette plus courte (30 mm)', async () => {
+    const deps = mountDeps()
+    await renderBadgePng({ ...FULL_BADGE, labelWidthMm: 62, labelLengthMm: 30 }, deps)
+
+    const height = labelImageSize(62, 30).height
+    expect(deps.final.canvas.height).toBe(height)
+    const [, , , , , , , dw, dh] = deps.final.ctx.drawImage.mock.calls[0] as number[]
+    expect(dh).toBeCloseTo(height)
+    expect(dw).toBeLessThan(696)
+  })
+
+  it('utilise la largeur imprimable d’un rouleau plus étroit (29 mm = 306 px)', async () => {
+    const deps = mountDeps()
+    await renderBadgePng({ ...FULL_BADGE, labelWidthMm: 29, labelLengthMm: 90 }, deps)
+
+    expect(deps.final.canvas.width).toBe(306)
+    expect(deps.final.canvas.height).toBe(labelImageSize(29, 90).height)
+    const [, , , , , , , dw] = deps.final.ctx.drawImage.mock.calls[0] as number[]
+    expect(dw).toBeLessThanOrEqual(306)
   })
 })

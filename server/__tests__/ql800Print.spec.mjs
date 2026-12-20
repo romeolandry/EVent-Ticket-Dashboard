@@ -3,6 +3,7 @@ import {
   agentConfigFromEnv,
   buildBrotherQlArgs,
   parsePngDataUrl,
+  resolveLabel,
 } from '../ql800Print.mjs'
 
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
@@ -114,5 +115,33 @@ describe('server/ql800Print — agentConfigFromEnv', () => {
       printer: 'tcp://192.168.1.50',
       label: '62red',
     })
+  })
+})
+
+describe('server/ql800Print — resolveLabel', () => {
+  const WINDOWS_LABELS = ['12', '29', '38', '50', '54', '62']
+  const windows = { backend: 'windows', label: '62' }
+  const brotherQl = { backend: 'brother_ql', label: '62' }
+
+  it('utilise le rouleau par défaut de l’agent si le client n’en envoie pas', () => {
+    expect(resolveLabel(undefined, windows, WINDOWS_LABELS)).toBe('62')
+    expect(resolveLabel('', windows, WINDOWS_LABELS)).toBe('62')
+  })
+
+  it('accepte le rouleau demandé par le dashboard (62, 29…)', () => {
+    expect(resolveLabel('62', windows, WINDOWS_LABELS)).toBe('62')
+    expect(resolveLabel(29, windows, WINDOWS_LABELS)).toBe('29')
+  })
+
+  it('refuse un rouleau non supporté par le backend windows', () => {
+    expect(resolveLabel('60', windows, WINDOWS_LABELS)).toBeNull()
+    expect(resolveLabel('102', windows, WINDOWS_LABELS)).toBeNull()
+    expect(resolveLabel('62red', windows, WINDOWS_LABELS)).toBeNull()
+  })
+
+  it('backend brother_ql : identifiant alphanumérique uniquement', () => {
+    expect(resolveLabel('62red', brotherQl, WINDOWS_LABELS)).toBe('62red')
+    expect(resolveLabel('--evil', brotherQl, WINDOWS_LABELS)).toBeNull()
+    expect(resolveLabel('62 mm', brotherQl, WINDOWS_LABELS)).toBeNull()
   })
 })

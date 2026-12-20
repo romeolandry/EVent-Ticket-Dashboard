@@ -3,7 +3,13 @@ import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { fieldLabel } from '@/services/fieldLabels'
 import { isAgentReady, pingPrintAgent } from '@/services/printAgentApi'
-import type { BadgeConfig } from '@/types/badge'
+import {
+  LABEL_LENGTH_MAX_MM,
+  LABEL_LENGTH_MIN_MM,
+  LABEL_WIDTHS_MM,
+  normalizeLabelLength,
+  type BadgeConfig,
+} from '@/types/badge'
 import type { Ql800Config } from '@/types/ql800'
 
 const props = defineProps<{
@@ -20,11 +26,14 @@ const props = defineProps<{
   excludedEmails: string[]
   /** Emails des participants chargés (suggestions de l'autocomplete). */
   attendeeEmails: string[]
+  /** Étiquette de test en cours d'impression. */
+  testPrinting?: boolean
 }>()
 
 const emit = defineEmits<{
   save: [config: BadgeConfig]
   saveQl800: [config: Ql800Config]
+  testPrint: [config: BadgeConfig]
   close: []
   groupCountChange: [count: number]
   autoAssign: []
@@ -91,7 +100,28 @@ async function testQl800Agent() {
   }
 }
 
+/** Rouleau DK de référence pour chaque largeur (aide au choix). */
+const DK_ROLLS: Record<number, string> = {
+  62: 'DK-22205',
+  54: 'DK-N55224',
+  50: 'DK-22223',
+  38: 'DK-22225',
+  29: 'DK-22210',
+  12: 'DK-22214',
+}
+
+/** Borne la longueur saisie (25–200 mm) quand le champ perd le focus. */
+function onLengthBlur() {
+  draft.value.labelLengthMm = normalizeLabelLength(draft.value.labelLengthMm)
+}
+
+function onTestPrint() {
+  onLengthBlur()
+  emit('testPrint', { ...draft.value, fieldKeys: [...draft.value.fieldKeys] })
+}
+
 function onSave() {
+  onLengthBlur()
   // config BadgeConfig (partagée) + config agent QL-800 (locale au poste)
   emit('saveQl800', { ...ql800Draft.value })
   emit('save', draft.value)
@@ -226,6 +256,44 @@ function onSave() {
           </li>
         </ul>
         <p v-else class="sub">{{ t('printer.excludedEmpty') }}</p>
+      </section>
+
+      <section class="config-section">
+        <h3>{{ t('printer.labelSection') }}</h3>
+        <div class="group-row">
+          <div class="size-field">
+            <label class="field-label" for="label-width">{{ t('printer.labelWidth') }}</label>
+            <select id="label-width" v-model.number="draft.labelWidthMm" class="text-input">
+              <option v-for="mm in LABEL_WIDTHS_MM" :key="mm" :value="mm">
+                {{ t('printer.labelWidthOption', { mm, roll: DK_ROLLS[mm] }) }}
+              </option>
+            </select>
+          </div>
+          <div class="size-field">
+            <label class="field-label" for="label-length">{{ t('printer.labelLength') }}</label>
+            <input
+              id="label-length"
+              v-model.number="draft.labelLengthMm"
+              type="number"
+              class="text-input"
+              :min="LABEL_LENGTH_MIN_MM"
+              :max="LABEL_LENGTH_MAX_MM"
+              step="1"
+              @blur="onLengthBlur"
+            />
+          </div>
+          <button
+            type="button"
+            class="btn-secondary test-print"
+            :disabled="testPrinting"
+            @click="onTestPrint"
+          >
+            {{ testPrinting ? t('printer.testPrinting') : t('printer.testPrint') }}
+          </button>
+        </div>
+        <p class="sub">
+          {{ t('printer.labelHint', { min: LABEL_LENGTH_MIN_MM, max: LABEL_LENGTH_MAX_MM }) }}
+        </p>
       </section>
 
       <section class="config-section">
@@ -374,6 +442,16 @@ function onSave() {
 
 .section-gap {
   margin-top: 1.1rem;
+}
+
+.size-field {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 9rem;
+}
+
+.test-print {
+  align-self: flex-end;
 }
 
 .exclusion-input {

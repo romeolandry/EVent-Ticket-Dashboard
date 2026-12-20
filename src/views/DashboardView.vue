@@ -238,6 +238,8 @@ function badgeContent(attendee: Attendee): BadgeRenderData {
       return value ? [{ label: fieldLabel(key, t), value }] : []
     }),
     colorMode: config.colorMode,
+    labelWidthMm: config.labelWidthMm,
+    labelLengthMm: config.labelLengthMm,
   }
 }
 
@@ -245,6 +247,8 @@ function badgeContent(attendee: Attendee): BadgeRenderData {
 function printBadge(attendee: Attendee): boolean {
   const data = badgeContent(attendee)
   const bw = data.colorMode === 'bw'
+  const widthMm = data.labelWidthMm ?? 62
+  const lengthMm = data.labelLengthMm ?? 60
 
   const lines: string[] = []
   if (data.logoUrl) {
@@ -280,7 +284,7 @@ function printBadge(attendee: Attendee): boolean {
 <link rel="apple-touch-icon" href="${iconUrl()}">
 <style>
   body { font-family: system-ui, sans-serif; margin: 0; padding: 24px; }
-  .badge { border: 2px solid #333; border-radius: 16px; padding: 24px; width: 340px; }
+  .badge { border: 2px solid #333; border-radius: 16px; padding: 4mm; width: ${widthMm}mm; min-height: ${lengthMm}mm; box-sizing: border-box; text-align: center; }
   .logo { width: 48px; height: 48px; object-fit: contain; margin-bottom: 12px; }
   .event { font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: #666; margin-bottom: 16px; }
   .name { font-size: 28px; font-weight: 700; margin: 0 0 8px; }
@@ -295,7 +299,11 @@ function printBadge(attendee: Attendee): boolean {
   .ticket { color: #000; }
   .group { background: #000; color: #fff; }
   ` : ''}
-  @media print { body { padding: 0; } }
+  @page { size: ${widthMm}mm ${lengthMm}mm; margin: 0; }
+  @media print {
+    body { padding: 0; }
+    .badge { border: none; border-radius: 0; height: ${lengthMm}mm; overflow: hidden; }
+  }
 </style>
 </head>
 <body>
@@ -312,9 +320,51 @@ function printBadge(attendee: Attendee): boolean {
   return true
 }
 
+const testPrinting = ref(false)
+
+/**
+ * Étiquette de test (participant fictif) au format de la config en cours
+ * d'édition — permet de valider largeur/longueur avant de l'enregistrer.
+ */
+async function onTestPrint(config: BadgeConfig) {
+  if (testPrinting.value) return
+  testPrinting.value = true
+  const size = { w: config.labelWidthMm, l: config.labelLengthMm }
+  try {
+    const eventTitle =
+      config.customTitle.trim() ||
+      (events.value.find((e) => e.id === attendeesStore.selectedEventId)?.title ?? 'Test')
+    const png = await renderBadgePng({
+      logoUrl: config.showLogo ? iconUrl() : null,
+      eventTitle: config.showEventTitle ? eventTitle : null,
+      name: 'Max Mustermann',
+      groupLabel: config.showGroup ? t('badge.group', { n: 1 }) : null,
+      ticket: config.showTicket ? 'Test' : null,
+      email: config.showEmail ? 'max.mustermann@example.com' : null,
+      fields: [],
+      colorMode: config.colorMode,
+      labelWidthMm: config.labelWidthMm,
+      labelLengthMm: config.labelLengthMm,
+    })
+    await printBadgeOnQl800(ql800Config.value.agentUrl, png, config.labelWidthMm)
+    notifications.notify(t('notify.testPrintOk', size))
+  } catch (error) {
+    const detail =
+      error instanceof PrintAgentError && error.code === 'unreachable'
+        ? t('printer.ql800TestKo')
+        : error instanceof Error
+          ? error.message
+          : String(error)
+    notifications.notify(t('notify.testPrintError', { ...size, detail }))
+  } finally {
+    testPrinting.value = false
+  }
+}
+
 /**
  * Impression directe sur Brother QL-800, sans dialogue : le badge est rendu
- * en canvas (62 mm @ 300 dpi) puis envoyé à l'agent local du PC relié à
+ * en canvas au format de l'étiquette configuré (62 × 60 mm par défaut,
+ * 300 dpi) puis envoyé à l'agent local du PC relié à
  * l'imprimante. En cas d'échec, repli sur l'impression classique.
  */
 async function printBadgeQl800(attendee: Attendee) {
@@ -322,7 +372,7 @@ async function printBadgeQl800(attendee: Attendee) {
   printingId.value = attendee.id
   try {
     const png = await renderBadgePng(badgeContent(attendee))
-    await printBadgeOnQl800(ql800Config.value.agentUrl, png)
+    await printBadgeOnQl800(ql800Config.value.agentUrl, png, badgeConfig.value.labelWidthMm)
     notifications.notify(t('notify.badgePrintedQl800', { name: attendee.name }))
   } catch (error) {
     console.warn('[ql-800]', error)
@@ -497,7 +547,9 @@ async function printBadgeQl800(attendee: Attendee) {
       :excluded-emails="excludedEmails"
       :attendee-emails="attendeeEmails"
       :ql800-config="ql800Config"
+      :test-printing="testPrinting"
       @save="onSavePrinterConfig"
+      @test-print="onTestPrint"
       @save-ql800="onSaveQl800Config"
       @close="showPrinterConfig = false"
       @group-count-change="onGroupCountChange"
