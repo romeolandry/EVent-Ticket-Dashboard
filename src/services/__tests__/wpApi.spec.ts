@@ -69,6 +69,33 @@ describe('wpApi — authentification', () => {
 
     window.removeEventListener(SESSION_EXPIRED_EVENT, listener)
   })
+
+  it('identifiants WordPress refusés (502 wp_auth_failed) : erreur explicite, sans déconnexion', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            error: 'wp_auth_failed',
+            status: 401,
+            detail: 'Das eingegebene Passwort ist ein ungültiges Anwendungspasswort.',
+          }),
+          { status: 502, headers: { 'Content-Type': 'application/json' } },
+        ),
+      ),
+    )
+    const { fetchEvents } = await import('@/services/wpApi')
+
+    const listener = vi.fn<() => void>()
+    window.addEventListener(SESSION_EXPIRED_EVENT, listener)
+
+    await expect(fetchEvents()).rejects.toThrow(
+      'WordPress refuse les identifiants du serveur (mot de passe d’application invalide ?) : Das eingegebene Passwort ist ein ungültiges Anwendungspasswort.',
+    )
+    expect(listener).not.toHaveBeenCalled()
+
+    window.removeEventListener(SESSION_EXPIRED_EVENT, listener)
+  })
 })
 
 describe('wpApi — événements', () => {

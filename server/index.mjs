@@ -278,6 +278,21 @@ async function handleWpProxy(req, res, url) {
   } catch {
     return json(res, 502, { error: 'wp_api_unreachable' })
   }
+  // 401/403 de WordPress = identifiants WP du serveur refusés (ex. mot de
+  // passe d'application invalide). Relayé tel quel, le front le prendrait
+  // pour une session expirée et déconnecterait l'utilisateur en boucle :
+  // on le transforme en 502 explicite.
+  if (upstream.status === 401 || upstream.status === 403) {
+    const body = await upstream.json().catch(() => ({}))
+    const detail = String(body?.message ?? body?.code ?? `HTTP ${upstream.status}`)
+    console.warn(`[wp-proxy] WordPress refuse les identifiants (${upstream.status}) : ${detail}`)
+    return json(res, 502, {
+      error: 'wp_auth_failed',
+      status: upstream.status,
+      code: body?.code ?? null,
+      detail,
+    })
+  }
   res.writeHead(upstream.status, {
     'Content-Type': upstream.headers.get('content-type') ?? 'application/json; charset=utf-8',
   })

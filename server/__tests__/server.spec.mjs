@@ -25,6 +25,17 @@ beforeAll(async () => {
     req.on('data', (c) => (body += c))
     req.on('end', () => {
       seenRequests.push({ url: req.url, method: req.method, auth: req.headers.authorization, body })
+      if (req.url.includes('/auth-fail')) {
+        // WordPress qui refuse le mot de passe d'application du serveur
+        res.writeHead(401, { 'Content-Type': 'application/json' })
+        return res.end(
+          JSON.stringify({
+            code: 'incorrect_password',
+            message: 'Das eingegebene Passwort ist ein ungültiges Anwendungspasswort.',
+            data: { status: 401 },
+          }),
+        )
+      }
       res.writeHead(200, { 'Content-Type': 'application/json' })
       res.end(JSON.stringify({ ok: true, path: req.url }))
     })
@@ -110,6 +121,27 @@ describe('serveur Node — proxy WP et auth', () => {
     expect(relayed.auth).toBe(
       'Basic ' + Buffer.from('wp-admin:wp-pass').toString('base64'),
     )
+  })
+
+  it('un 401 de WordPress devient 502 wp_auth_failed (pas une session expirée)', async () => {
+    const login = await api('/api/auth', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'admin@wach-auf.com' }),
+    })
+    const { token } = await login.json()
+
+    const res = await api('/wp-api/tribe/tickets/v1/auth-fail', {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+
+    expect(res.status).toBe(502)
+    expect(await res.json()).toEqual({
+      error: 'wp_auth_failed',
+      status: 401,
+      code: 'incorrect_password',
+      detail: 'Das eingegebene Passwort ist ein ungültiges Anwendungspasswort.',
+    })
   })
 
   it('le proxy relaie un PATCH (check-in)', async () => {

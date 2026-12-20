@@ -17,12 +17,35 @@ function sessionHeaders(extra: Record<string, string> = {}): Record<string, stri
   }
 }
 
-async function request<T>(path: string): Promise<T> {
-  const response = await fetch(`${PROXY_BASE}${path}`, { headers: sessionHeaders() })
+/**
+ * 401/403 = session du dashboard expirée (seul le proxy renvoie ces codes).
+ * 502 `wp_auth_failed` = WordPress refuse les identifiants configurés sur le
+ * serveur : erreur explicite, sans déconnecter l'utilisateur.
+ */
+async function throwIfProxyError(response: Response): Promise<void> {
   if (response.status === 401 || response.status === 403) {
     notifySessionExpired()
     throw new Error('Session expirée — reconnectez-vous.')
   }
+  if (response.status === 502) {
+    const body = (await response
+      .clone()
+      .json()
+      .catch(() => null)) as { error?: string; detail?: string } | null
+    if (body?.error === 'wp_auth_failed') {
+      throw new Error(
+        `WordPress refuse les identifiants du serveur (mot de passe d’application invalide ?) : ${body.detail ?? ''}`.trim(),
+      )
+    }
+    if (body?.error === 'wp_api_unreachable') {
+      throw new Error('Site WordPress injoignable depuis le serveur.')
+    }
+  }
+}
+
+async function request<T>(path: string): Promise<T> {
+  const response = await fetch(`${PROXY_BASE}${path}`, { headers: sessionHeaders() })
+  await throwIfProxyError(response)
   if (!response.ok) {
     throw new Error(`Erreur API WordPress (${response.status}) : ${path}`)
   }
@@ -154,10 +177,7 @@ export async function setCheckedIn(attendeeId: number, checked: boolean): Promis
       body: JSON.stringify({ check_in: checked }),
     },
   )
-  if (response.status === 401 || response.status === 403) {
-    notifySessionExpired()
-    throw new Error('Session expirée — reconnectez-vous.')
-  }
+  await throwIfProxyError(response)
   if (!response.ok) {
     throw new Error(
       `Échec du ${checked ? 'check-in' : 'check-out'} (${response.status}) pour le participant ${attendeeId}`,
